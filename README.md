@@ -1,49 +1,40 @@
 # SaaS Product Growth & Revenue Intelligence
 
-**End-to-end product analytics, customer intelligence, experimentation, churn prediction, and revenue-risk platform for a B2B SaaS business.**
+An end-to-end B2B SaaS product analytics, DuckDB SQL data-mart, experimentation, temporal churn-prediction, and revenue-risk Streamlit platform forked from [`supreetha9/saas-growth-analytics`](https://github.com/supreetha9/saas-growth-analytics) and extended with customer intelligence, revenue-risk modeling, six Streamlit dashboard pages, and expanded pipeline tests.
 
-An analytics platform built with Python, SQL, DuckDB, Parquet, scikit-learn, and Streamlit to analyze the SaaS customer lifecycle from acquisition through activation, retention, revenue, and churn risk.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![DuckDB](https://img.shields.io/badge/DuckDB-SQL%20Marts-FFF000?logo=duckdb&logoColor=black)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-LogisticRegression-F7931E?logo=scikitlearn&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-6%20Pages-FF4B4B?logo=streamlit&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-The project processes **1.45M+ product events and 100K customers** and combines descriptive analytics, experimentation, customer segmentation, predictive modeling, and revenue-risk prioritization into a single decision-support platform.
+---
+
+## Upstream Attribution & Fork Contributions
+
+This repository is a **fork of [`supreetha9/saas-growth-analytics`](https://github.com/supreetha9/saas-growth-analytics)** by **Vijaya Supreetha Gurrala** (original project scaffold and [MIT License](LICENSE)).
+
+### Upstream Foundation (`supreetha9/saas-growth-analytics`)
+- Project configuration (`pyproject.toml`, `Makefile`, `.python-version`, `LICENSE`)
+- Synthetic data generator (`python/src/generate_data.py`), sample CSVs (`data/sample/`), and KPI helpers (`python/src/metrics.py`)
+- DuckDB staging views (`sql/staging/*.sql`), initial SQL runner (`run_sql_models.py`), and four core marts (`mart_funnel`, `mart_cohort_retention`, `mart_experiment_results`, `mart_product_growth_daily`)
+- Initial `analysis.py` pipeline, 4-page Streamlit app + `data_loader.py`, Sphinx documentation (`docs/*.rst`), and initial Pytest modules
+
+### Contributions Added in This Fork (Ram Ritheesh)
+- **Added SQL Marts:** `sql/marts/mart_customer_intelligence.sql` and `sql/marts/mart_revenue_risk.sql`, integrated into `python/src/run_sql_models.py`
+- **Expanded Analysis & ML Modeling (`python/src/analysis.py`):** Customer segmentation, temporal 180-day Logistic Regression churn prediction (`cutoff = 2025-07-01`), top-decile risk capture, and modeled MRR revenue-at-risk scoring
+- **Expanded Streamlit Dashboard:** Added `streamlit_app/pages/05_revenue_risk.py` and `streamlit_app/pages/06_customer_intelligence.py`, and expanded `streamlit_app/pages/01`–`04`
+- **Architecture & Tests:** Added `docs/architecture.md` and `docs/architecture.png`, and expanded `tests/test_data_quality.py` and `tests/test_sql_pipeline.py`
+- **Fork `main` vs. Open Upstream PR History:**
+  - **Fork `main` (`ramritheesh/saas-product-growth-revenue-intelligence`):** Commit `4c5df44` (the 17-file expansion above) was merged into `ramritheesh:main` via fork [PR #1](https://github.com/ramritheesh/saas-product-growth-revenue-intelligence/pull/1) at `91d5b2e`.
+  - **Fork Branch `ram-saas-growth-intelligence`:** Holds one additional unmerged commit `0cfd569` (`Fix Poetry package mode for deployment`, adding `package-mode = false` in `pyproject.toml`), which is **not** in fork `main`.
+  - **Upstream Repository (`supreetha9/saas-growth-analytics`):** Upstream [PR #1](https://github.com/supreetha9/saas-growth-analytics/pull/1) (`ramritheesh:ram-saas-growth-intelligence` → `supreetha9:main`, commits `4c5df44` + `0cfd569`, `18` changed files) remains **Open** and has **not** been merged upstream.
 
 ---
 
 ## Business Problem
 
-A B2B SaaS company has a large user base but needs to understand where growth is being lost and which customers require attention.
-
-The platform answers:
-
-1. Where are users dropping out of the product funnel?
-2. Which acquisition channels perform best?
-3. How does customer retention change across cohorts?
-4. Did the onboarding experiment improve activation?
-5. Which customers are highly engaged but have not converted?
-6. Which paying customers are most likely to churn?
-7. How much current MRR is exposed to modeled churn risk?
-8. Which accounts should a retention team prioritize?
-
----
-
-## Key Findings
-
-| Area | Finding |
-| --- | --- |
-| Customer base | 100,000 customers modeled |
-| Product activity | 1,453,089 product events |
-| Signup → Paid | 15.67% overall conversion |
-| Largest funnel loss | 52.88% drop-off from project creation to paid |
-| Experimentation | Treatment activation: 70.31% vs 67.27% control |
-| Experiment lift | +3.04 percentage points, statistically significant |
-| Churn model | 0.8902 ROC-AUC |
-| Churn model | 0.1747 PR-AUC |
-| Top-risk 10% | Captures 44.64% of future churners |
-| Future churn baseline | 3.40% |
-| Top-decile churn rate | 15.15% |
-| Current MRR | $1.06M |
-| Modeled revenue exposure | $250.8K |
-
-> **Important:** Revenue exposure represents modeled expected exposure based on current MRR and predicted churn probability. It is not a forecast of guaranteed revenue loss.
+A subscription B2B SaaS product needs unified analytics linking acquisition funnel drop-offs, weekly cohort retention, onboarding experimentation (`onboarding_v2`), customer behavioral segmentation, temporal churn prediction, and MRR-weighted retention prioritization.
 
 ---
 
@@ -51,289 +42,128 @@ The platform answers:
 
 ![System Architecture](docs/architecture.png)
 
-The complete pipeline follows:
+```mermaid
+flowchart LR
+    Gen["generate_data.py (SEED=42, 100K users)"] --> Raw["data/raw/*.parquet (local/gitignored)"]
+    Raw --> Duck["run_sql_models.py (DuckDB Staging + 6 Marts)"]
+    Duck --> Proc["data/processed/*.parquet (local/gitignored)"]
+    Proc --> Py["analysis.py (Funnel, Cohorts, Z-Test, LogisticRegression)"]
+    Proc --> UI["Streamlit App (6 Pages)"]
+    Py --> UI
+```
 
-**Data Generation → Parquet Storage → DuckDB Transformation → Analytics & ML → Streamlit Dashboard**
-
-See [`docs/architecture.md`](docs/architecture.md) for the detailed architecture and data flow.
-
----
-
-# Analytics Modules
-
-## 1. Funnel Analytics
-
-The funnel tracks the SaaS journey:
-
-**Signup → Workspace → Invite → Project → Paid**
-
-Current overall results:
-
-| Stage | Users | Conversion |
-| --- | ---: | ---: |
-| Signup | 100,000 | 100.00% |
-| Workspace | 72,426 | 72.43% |
-| Invite | 48,353 | 66.76% |
-| Project | 33,264 | 68.79% |
-| Paid | 15,674 | 47.12% |
-
-Overall signup-to-paid conversion is **15.67%**.
-
-The largest stage-level drop-off occurs between **project creation and paid conversion**, where 52.88% of users do not progress to paid.
+See [docs/architecture.md](docs/architecture.md) for the data flow summary.
 
 ---
 
-## 2. Cohort Retention
+## Analytics & ML Implementation (Verified in Source)
 
-Weekly signup cohorts are analyzed to understand how engagement changes over time.
+- **Synthetic Data Generation (`python/src/generate_data.py`):** Deterministic (`SEED = 42`) simulation of `100,000` users (`2024-01-01` to `2025-06-30`) across industries, company sizes, acquisition channels, plan types (`free`, `trial`, `pro`, `enterprise`), funnel events, subscriptions, and `onboarding_v2` experiments. Outputs are written to `data/raw/` (gitignored), with small CSV previews in `data/sample/`.
+- **DuckDB SQL Staging & Marts (`sql/staging/`, `sql/marts/`, `python/src/run_sql_models.py`):** Runs `4` staging views and `6` analytical marts (`mart_funnel`, `mart_cohort_retention`, `mart_experiment_results`, `mart_product_growth_daily`, `mart_customer_intelligence`, `mart_revenue_risk`), exporting Parquet tables to `data/processed/`.
+- **A/B Experimentation (`python/src/analysis.py`):** Evaluates `onboarding_v2` activation rates using `statsmodels.stats.proportion.proportions_ztest`.
+- **Temporal Churn Prediction (`python/src/analysis.py`):**
+  - Prediction cutoff: `2025-07-01`; behavior window: `2025-04-02` → `2025-07-01`; prediction horizon: `2025-07-01` → `2025-12-28` (`180` days).
+  - Features (`5` pre-cutoff behavioral signals; MRR, cancel date, and segmentation fields explicitly excluded): `days_since_last_event`, `total_events`, `distinct_events`, `active_days`, `customer_tenure_days`.
+  - Model: `StandardScaler` (fit strictly on training split) + `LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)` on a stratified `75% / 25%` split (`test_size=0.25`).
+  - Risk Tiers & Revenue Exposure: Splits scored active paying customers into `Low` (`0–70%`), `Medium` (`70–90%`), and `High` (`90–100%`) quantiles, estimating `revenue_at_risk = mrr * churn_probability`.
 
-The platform provides:
+### Author-Reported Seeded Pipeline Figures (`SEED = 42`)
 
-- Weekly cohort retention
-- W1, W2 and W4 retention
-- Retention heatmaps
-- Average retention curves
-- Cohort comparison
-- Mature-cohort performance analysis
+*(Because `data/raw/` and `data/processed/` are gitignored until `make pipeline` is executed locally, these numbers reflect the author's previously recorded run of the deterministic synthetic pipeline rather than re-execution during this audit.)*
 
-The analysis focuses on weekly retention because the underlying dataset is modeled at weekly cohort granularity.
+| Area | Author-Reported Result |
+|---|---|
+| Synthetic Population | `100,000` customers, `1,453,089` product events |
+| Funnel Conversion (`Signup → Paid`) | `15.67%` overall (`15,674 / 100,000`); `52.88%` drop-off (`Project → Paid`) |
+| Experiment (`onboarding_v2`) | `70.31%` treatment (`9,905`) vs. `67.27%` control (`10,095`); `+3.04` pp lift (`z = 4.6339`, `p = 0.000004`) |
+| Temporal Churn Test Set (`LogisticRegression`) | `0.8902` ROC-AUC, `0.1747` PR-AUC, `11.45%` Precision, `91.07%` Recall, `0.2034` F1 (`13,167` eligible, `448` future churners / `3.40%` rate) |
+| Top-Decile Risk Capture | `44.64%` of test churners (`50 / 112`) in top `10%` (`15.15%` churn rate) |
+| Modeled Revenue Exposure | `$250,758.97` across `$1,055,651` current MRR (`13,167` active paying customers) |
 
----
-
-## 3. Experimentation
-
-The platform evaluates the `onboarding_v2` experiment.
-
-### Results
-
-| Metric | Control | Treatment |
-| --- | ---: | ---: |
-| Users | 10,095 | 9,905 |
-| Activation rate | 67.27% | 70.31% |
-
-**Absolute lift:** +3.04 percentage points
-
-**Relative lift:** +4.52%
-
-**z-statistic:** 4.6339
-
-**p-value:** 0.000004
-
-The result is statistically significant under the implemented hypothesis test.
-
-The dashboard also provides confidence intervals and explains the statistical methodology.
-
-> The experiment data is synthetic. Statistical significance in this dataset should not be interpreted as evidence from a real production experiment.
+> **Modeling Note:** Synthetic experiment outcomes and `revenue_at_risk = mrr × churn_probability` are expected-risk modeling estimates, not guaranteed real-world revenue losses.
 
 ---
 
-## 4. Customer Intelligence
+## Technology Stack & Project Structure
 
-The customer intelligence layer combines behavioral engagement with customer and subscription attributes.
-
-Customers are segmented into:
-
-- High Value
-- Engaged
-- At Risk
-- Growth Opportunity
-- Nurture
-- Low Engagement
-- Churned
-
-The analysis combines:
-
-- Product activity
-- Active days
-- Event diversity
-- MRR
-- Plan type
-- Industry
-- Acquisition channel
-
-This allows the business to distinguish between:
-
-**High-value customers → retention**
-
-**Engaged non-paying customers → growth opportunities**
-
-**Low-engagement customers → nurture campaigns**
-
----
-
-## 5. Churn Prediction
-
-A temporal churn-risk model predicts whether currently active paying customers will churn during a future 180-day horizon.
-
-### Prediction setup
-
-**Prediction cutoff:** 2025-07-01
-
-**Behavior window:** 2025-04-02 → 2025-07-01
-
-**Prediction horizon:** 2025-07-01 → 2025-12-28
-
-**Eligible customers:** 13,167 active paying customers
-
-**Future churners:** 448
-
-**Future churn rate:** 3.40%
-
-### Features
-
-The model uses behavioral information available before the prediction cutoff:
-
-- `days_since_last_event`
-- `total_events`
-- `distinct_event_types`
-- `active_days`
-- `customer_tenure_days`
-
-MRR is deliberately excluded from the ML feature set to avoid using revenue information as a predictive input.
-
-### Model
-
-**Logistic Regression**
-
-The model uses:
-
-- StandardScaler
-- Stratified train/test split
-- Class weighting
-- Fixed random seed
-
-### Performance
-
-| Metric | Result |
-| --- | ---: |
-| ROC-AUC | 0.8902 |
-| PR-AUC | 0.1747 |
-| Precision | 11.45% |
-| Recall | 91.07% |
-| F1 | 0.2034 |
-
-The model is intentionally evaluated with emphasis on recall because the business use case is identifying customers for potential retention intervention.
-
----
-
-## 6. Risk Prioritization
-
-Rather than treating every predicted churner equally, customers are divided into:
-
-- Low Risk
-- Medium Risk
-- High Risk
-
-The highest-risk 10% of customers:
-
-- Contains 330 customers
-- Captures 50 of 112 test-set churners
-- Captures **44.64% of observed future churners**
-- Has a **15.15% churn rate**, compared with the 3.40% population baseline
-
-This converts the ML model from a prediction exercise into a potential retention prioritization workflow.
-
----
-
-## 7. Revenue Risk Intelligence
-
-Revenue exposure is estimated as:
-
-`Current MRR × Predicted Churn Probability`
-
-Current modeled exposure:
-
-**$250,758.97**
-
-| Risk Tier | Customers | Current MRR | Modeled Exposure |
-| --- | ---: | ---: | ---: |
-| Low | 9,217 | $761,048 | $37,580 |
-| Medium | 2,633 | $201,263 | $131,716 |
-| High | 1,317 | $93,340 | $81,463 |
-| **Total** | **13,167** | **$1,055,651** | **$250,759** |
-
-The dashboard combines churn probability and revenue exposure to create a retention priority queue.
-
----
-
-# Dashboard
-
-The Streamlit application contains six business-focused pages:
-
-| Page | Purpose |
-| --- | --- |
-| Executive Summary | Overall business health and key growth signals |
-| Funnel Analytics | Conversion funnel and acquisition-channel analysis |
-| Cohort Retention | Weekly retention and cohort comparison |
-| Experimentation | A/B test results and statistical analysis |
-| Customer Intelligence | Customer segmentation and growth opportunities |
-| Revenue Risk Intelligence | Churn prediction, revenue exposure and retention prioritization |
-
----
-
-# Technology Stack
-
-| Layer | Technology |
-| --- | --- |
-| Programming | Python 3.13 |
-| Data generation | NumPy, Faker |
-| Data processing | pandas |
-| Storage | Parquet |
-| Analytics engine | DuckDB |
-| SQL modeling | SQL |
-| Machine learning | scikit-learn |
-| Visualization | Plotly |
-| Dashboard | Streamlit |
-| Testing | Pytest |
-| Environment | pyenv + pyenv-virtualenv |
-| Pipeline | Make |
-
----
-
-# Project Structure
+- **Language & Analytics:** Python `3.13` (`>=3.13,<3.14`), NumPy, pandas, DuckDB, PyArrow, scikit-learn, `statsmodels` *(Note: `faker>=26.0` is listed in `pyproject.toml`, but `python/src/generate_data.py` uses NumPy/pandas/`uuid` and does not import `faker`)*
+- **Dashboard & Tooling:** Streamlit, Plotly, Pytest, Ruff, Mypy, Sphinx (`docs/`), Make, `pyenv`
 
 ```text
-SaaS Product Growth & Revenue Intelligence/
-
-├── Makefile
-├── pyproject.toml
+saas-product-growth-revenue-intelligence/
+├── LICENSE                         # MIT License (Copyright (c) 2026 Supreetha Gurrala)
+├── Makefile                        # pyenv-aware bootstrap, pipeline, app, docs, test, lint targets
+├── pyproject.toml                  # Hatchling build config + core/dev/streamlit/docs extras + Ruff/Pytest config
 ├── .python-version
-│
 ├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── sample/
-│
-├── docs/
-│   ├── architecture.md
-│   └── architecture.png
-│
+│   └── sample/                     # Sample CSV previews (raw/ and processed/ generated locally by pipeline)
+├── docs/                           # architecture.md, architecture.png, and Sphinx .rst documentation
+├── python/src/
+│   ├── generate_data.py            # Deterministic SEED=42 synthetic data generator
+│   ├── run_sql_models.py           # DuckDB staging + mart execution and Parquet export
+│   ├── analysis.py                 # Funnel, cohort, A/B test, temporal churn & revenue exposure
+│   └── metrics.py                  # Core KPI calculation helpers
 ├── sql/
-│   ├── staging/
-│   └── marts/
-│
-├── python/
-│   └── src/
-│       ├── generate_data.py
-│       ├── run_sql_models.py
-│       ├── analysis.py
-│       └── metrics.py
-│
+│   ├── staging/                    # 4 DuckDB staging SQL views
+│   └── marts/                      # 6 DuckDB mart SQL tables
 ├── streamlit_app/
-│   ├── app.py
-│   ├── pages/
-│   │   ├── 01_executive_summary.py
-│   │   ├── 02_funnel.py
-│   │   ├── 03_cohorts.py
-│   │   ├── 04_experimentation.py
-│   │   ├── 05_revenue_risk.py
-│   │   └── 06_customer_intelligence.py
-│   └── utils/
-│       └── data_loader.py
-│
-└── tests/
-    ├── test_analysis.py
-    ├── test_data_quality.py
-    ├── test_generate_data.py
-    ├── test_metrics.py
-    └── test_sql_pipeline.py
+│   ├── app.py                      # Entry point (intro text lists original 4 pages; sidebar exposes all 6)
+│   ├── pages/                      # 01_executive_summary .. 06_customer_intelligence
+│   └── utils/data_loader.py        # Cached Parquet loaders
+└── tests/                          # 5 test modules (74 test functions)
+```
+
+---
+
+## Setup, Pipeline Execution & Testing
+
+### Option 1: Upstream `pyenv` + `Makefile` Workflow (Requires `pyenv` + `pyenv-virtualenv`)
+```bash
+git clone https://github.com/ramritheesh/saas-product-growth-revenue-intelligence.git
+cd saas-product-growth-revenue-intelligence
+
+pyenv install -s 3.13.3
+pyenv virtualenv 3.13.3 saas_env
+pyenv local saas_env
+
+make all-env      # Installs core, dev, streamlit, and docs extras
+make pipeline     # Generates data/raw/, builds DuckDB marts in data/processed/, runs analysis
+make app          # Launches Streamlit on http://localhost:8501
+```
+
+### Option 2: Standard Python 3.13 Virtual Environment
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -e ".[dev,streamlit]"
+
+python -m python.src.generate_data
+python -m python.src.run_sql_models
+python -m python.src.analysis
+streamlit run streamlit_app/app.py --server.port 8501
+```
+
+### Testing, Linting & Documentation
+`tests/` contains **74 test functions** across `test_analysis.py`, `test_data_quality.py`, `test_generate_data.py`, `test_metrics.py`, and `test_sql_pipeline.py`:
+```bash
+pytest            # Or: make test
+ruff check .      # Or: make lint
+make docs-build   # Builds Sphinx HTML docs into docs/_build/html
+```
+*(Note: GitHub Actions CI is not configured, and this test suite was not executed locally during documentation review due to missing offline `duckdb`/`pytest` packages; run locally after installing dependencies.)*
+
+---
+
+## Limitations & Known Issues
+
+- **Gitignored Data Requirement:** `data/raw/` and `data/processed/` are not committed; `make pipeline` (or the three `python -m python.src.*` commands) must be run before launching Streamlit.
+- **No Automated CI:** `.github/workflows/` is absent.
+- **Minor Code/Docs Drift:** `streamlit_app/app.py` overview copy mentions the original 4 pages even though `streamlit_app/pages/` contains 6 pages; `pyproject.toml` lists unused `faker>=26.0`; `sql/marts/mart_customer_intelligence.sql` uses column name `distinct_event_types` while `python/src/analysis.py` computes `distinct_events`; `Makefile` enforces `pyenv` virtualenv `saas_env`.
+- **Synthetic Data Only:** All product, funnel, experiment, churn, and revenue metrics are simulated.
+
+---
+
+## License & Attribution
+
+Licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Supreetha Gurrala`). Extended by **Ram Ritheesh** ([github.com/ramritheesh](https://github.com/ramritheesh)).
